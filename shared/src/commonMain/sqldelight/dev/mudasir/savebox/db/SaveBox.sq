@@ -1,0 +1,105 @@
+CREATE TABLE SaveEntity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    sourceApp TEXT NOT NULL,
+    url TEXT,
+    title TEXT,
+    body TEXT,
+    author TEXT,
+    thumbnailUrl TEXT,
+    localImagePath TEXT,
+    ocrText TEXT,
+    note TEXT,
+    type TEXT NOT NULL,
+    intent TEXT NOT NULL,
+    status TEXT NOT NULL,
+    keepForever INTEGER NOT NULL DEFAULT 0,
+    userEdited INTEGER NOT NULL DEFAULT 0,
+    remindAt INTEGER,
+    createdAt INTEGER NOT NULL,
+    updatedAt INTEGER NOT NULL,
+    lastTouchedAt INTEGER NOT NULL
+);
+
+CREATE INDEX save_status ON SaveEntity(status);
+CREATE INDEX save_url ON SaveEntity(url);
+
+CREATE TABLE TagEntity (
+    saveId INTEGER NOT NULL,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (saveId, tag)
+);
+
+CREATE TABLE SettingEntity (
+    key TEXT NOT NULL PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+selectAll:
+SELECT * FROM SaveEntity ORDER BY createdAt DESC;
+
+selectById:
+SELECT * FROM SaveEntity WHERE id = ?;
+
+selectByUrl:
+SELECT * FROM SaveEntity WHERE url = ? LIMIT 1;
+
+insertSave:
+INSERT INTO SaveEntity(sourceApp, url, title, body, author, thumbnailUrl, localImagePath, ocrText, note, type, intent, status, keepForever, userEdited, remindAt, createdAt, updatedAt, lastTouchedAt)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, NULL, ?, ?, ?);
+
+lastInsertId:
+SELECT last_insert_rowid();
+
+updateMetadata:
+UPDATE SaveEntity SET title = ?, author = ?, thumbnailUrl = ?, updatedAt = ? WHERE id = ?;
+
+updateAutoClassification:
+UPDATE SaveEntity SET type = ?, intent = ?, updatedAt = ? WHERE id = ? AND userEdited = 0;
+
+updateClassification:
+UPDATE SaveEntity SET type = ?, intent = ?, userEdited = 1, updatedAt = ?, lastTouchedAt = ? WHERE id = ?;
+
+updateNote:
+UPDATE SaveEntity SET note = ?, updatedAt = ?, lastTouchedAt = ? WHERE id = ?;
+
+updateStatus:
+UPDATE SaveEntity SET status = ?, updatedAt = ?, lastTouchedAt = ? WHERE id = ?;
+
+markOpened:
+UPDATE SaveEntity SET status = CASE WHEN status = 'NEW' THEN 'ACTIVE' ELSE status END, lastTouchedAt = ? WHERE id = ?;
+
+updateKeepForever:
+UPDATE SaveEntity SET keepForever = ?, updatedAt = ?, lastTouchedAt = ? WHERE id = ?;
+
+updateReminder:
+UPDATE SaveEntity SET remindAt = ?, status = CASE WHEN status = 'NEW' THEN 'ACTIVE' ELSE status END, updatedAt = ?, lastTouchedAt = ? WHERE id = ?;
+
+deleteSave:
+DELETE FROM SaveEntity WHERE id = ?;
+
+countExpirable:
+SELECT COUNT(*) FROM SaveEntity WHERE status IN ('NEW', 'ACTIVE') AND keepForever = 0 AND lastTouchedAt < :cutoff;
+
+expireUntouched:
+UPDATE SaveEntity SET status = 'ARCHIVED', updatedAt = :now WHERE status IN ('NEW', 'ACTIVE') AND keepForever = 0 AND lastTouchedAt < :cutoff;
+
+reviewCandidates:
+SELECT * FROM SaveEntity WHERE status IN ('NEW', 'ACTIVE') AND keepForever = 0 ORDER BY lastTouchedAt ASC LIMIT :limit;
+
+countOpen:
+SELECT COUNT(*) FROM SaveEntity WHERE status IN ('NEW', 'ACTIVE');
+
+selectAllTags:
+SELECT * FROM TagEntity;
+
+insertTag:
+INSERT OR IGNORE INTO TagEntity(saveId, tag) VALUES (?, ?);
+
+deleteTagsForSave:
+DELETE FROM TagEntity WHERE saveId = ?;
+
+getSetting:
+SELECT value FROM SettingEntity WHERE key = ?;
+
+putSetting:
+INSERT OR REPLACE INTO SettingEntity(key, value) VALUES (?, ?);
