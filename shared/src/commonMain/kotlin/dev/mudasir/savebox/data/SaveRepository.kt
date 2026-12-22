@@ -88,8 +88,16 @@ class SaveRepository(
         }
     }
 
+    /** Fills in preview details; null values keep what is already stored. */
     suspend fun updateMetadata(id: Long, title: String?, author: String?, thumbnailUrl: String?) =
         withContext(dispatcher) { q.updateMetadata(title, author, thumbnailUrl, clock(), id) }
+
+    suspend fun setThumbnailUrl(id: Long, url: String?) =
+        withContext(dispatcher) { q.updateThumbnailUrl(url, clock(), id) }
+
+    /** Local preview image: a downloaded thumbnail or a cover the user picked. */
+    suspend fun setThumbnailPath(id: Long, path: String?) =
+        withContext(dispatcher) { q.updateThumbnailPath(path, clock(), id) }
 
     /** Applies the tagger's result, unless the user has already edited the classification by hand. */
     suspend fun applyAutoClassification(id: Long, type: SaveType, intent: SaveIntent, extraTags: List<String>) =
@@ -188,6 +196,7 @@ private fun SaveEntity.toModel(tags: List<String>) = Save(
     body = body,
     author = author,
     thumbnailUrl = thumbnailUrl,
+    thumbnailPath = thumbnailPath,
     localImagePath = localImagePath,
     ocrText = ocrText,
     note = note,

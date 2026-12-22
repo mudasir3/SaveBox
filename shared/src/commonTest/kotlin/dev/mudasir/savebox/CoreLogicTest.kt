@@ -136,7 +136,7 @@ class LibraryFilterTest {
         createdAt: Long = id,
     ) = Save(
         id = id, sourceApp = source, url = null, title = null, body = body, author = null, thumbnailUrl = null,
-        localImagePath = null, ocrText = null, note = null, type = type, intent = intent, status = status,
+        thumbnailPath = null, localImagePath = null, ocrText = null, note = null, type = type, intent = intent, status = status,
         keepForever = false, userEdited = false, remindAt = null, createdAt = createdAt, updatedAt = createdAt,
         lastTouchedAt = createdAt, tags = tags,
     )
@@ -169,5 +169,55 @@ class LibraryFilterTest {
     fun tagAndSortFilters() {
         assertEquals(listOf(1L), LibraryFilter(tag = "food").apply(saves).map { it.id })
         assertEquals(listOf(1L, 2L), LibraryFilter(sort = SortOrder.OLDEST).apply(saves).map { it.id })
+    }
+}
+
+class VideoPreviewTest {
+    @Test
+    fun youtubeIdsFromEveryUrlShape() {
+        val id = "dQw4w9WgXcQ"
+        listOf(
+            "https://youtu.be/$id",
+            "https://www.youtube.com/watch?v=$id&t=42",
+            "https://m.youtube.com/watch?feature=share&v=$id",
+            "https://youtube.com/shorts/$id?si=abc",
+            "https://www.youtube.com/live/$id",
+        ).forEach { assertEquals(id, dev.mudasir.savebox.capture.youtubeVideoId(it), it) }
+        assertEquals("https://i.ytimg.com/vi/$id/hqdefault.jpg", dev.mudasir.savebox.capture.youtubeThumbnailUrl("https://youtu.be/$id"))
+        assertNull(dev.mudasir.savebox.capture.youtubeVideoId("https://www.youtube.com/@channel"))
+    }
+
+    @Test
+    fun instagramShortcodes() {
+        assertEquals("C1a2B3c4", dev.mudasir.savebox.capture.instagramShortcode("https://www.instagram.com/reel/C1a2B3c4/?igsh=xyz"))
+        assertEquals("Cxyz_-1", dev.mudasir.savebox.capture.instagramShortcode("https://instagram.com/p/Cxyz_-1/"))
+        assertEquals("ABC", dev.mudasir.savebox.capture.instagramShortcode("https://www.instagram.com/someuser/reel/ABC/"))
+        assertNull(dev.mudasir.savebox.capture.instagramShortcode("https://www.instagram.com/someuser/"))
+    }
+
+    @Test
+    fun instagramEmbedImageIsFound() {
+        val html = """<div><img class="Avatar" src="https://x/avatar.jpg">
+            <img alt="post" class="EmbeddedMediaImage" src="https://scontent.cdninstagram.com/v/t51/abc.jpg?a=1&amp;b=2"></div>"""
+        assertEquals(
+            "https://scontent.cdninstagram.com/v/t51/abc.jpg?a=1&b=2",
+            LinkMetadataFetcher.parseInstagramEmbedImage(html),
+        )
+        assertNull(LinkMetadataFetcher.parseInstagramEmbedImage("<img class=\"Avatar\" src=\"a.jpg\">"))
+    }
+
+    @Test
+    fun previewPrefersLocalFiles() {
+        val base = Save(
+            id = 1, sourceApp = SourceApp.TIKTOK, url = null, title = null, body = null, author = null,
+            thumbnailUrl = "https://cdn/x.jpg", thumbnailPath = null, localImagePath = null, ocrText = null, note = null,
+            type = SaveType.OTHER, intent = SaveIntent.WATCH, status = SaveStatus.NEW, keepForever = false,
+            userEdited = false, remindAt = null, createdAt = 0, updatedAt = 0, lastTouchedAt = 0, tags = emptyList(),
+        )
+        assertEquals("https://cdn/x.jpg", base.previewImage)
+        assertEquals("file:///data/t.jpg", base.copy(thumbnailPath = "/data/t.jpg").previewImage)
+        assertEquals("file:///data/mine.png", base.copy(thumbnailPath = "/data/t.jpg", localImagePath = "/data/mine.png").previewImage)
+        assertTrue(base.isVideo)
+        assertTrue(base.copy(sourceApp = SourceApp.GALLERY, tags = listOf(Save.VIDEO_TAG)).isVideo)
     }
 }

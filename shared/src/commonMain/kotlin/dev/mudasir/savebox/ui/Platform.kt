@@ -9,6 +9,8 @@ interface PlatformActions {
     fun openUrl(url: String)
     fun shareText(text: String)
     fun pickImages()
+    /** Lets the user choose a photo or screenshot as this save's preview image. */
+    fun pickCoverImage(saveId: Long)
     fun scheduleReminder(saveId: Long, atMillis: Long, title: String)
     fun cancelReminder(saveId: Long)
 }

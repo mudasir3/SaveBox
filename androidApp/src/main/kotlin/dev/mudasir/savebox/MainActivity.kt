@@ -24,10 +24,24 @@ class MainActivity : ComponentActivity() {
 
     private val pickImages = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_IMAGES)) { uris ->
         if (uris.isEmpty()) return@registerForActivityResult
-        Toast.makeText(this, "Reading ${uris.size} image(s)…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Reading ${uris.size} item(s)…", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val results = container.images.ingestAndSave(uris, container.capture)
             Toast.makeText(this@MainActivity, "Imported ${results.size} of ${uris.size}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Which save the cover picker was opened for. */
+    private var coverForSaveId: Long? = null
+
+    private val pickCover = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        val saveId = coverForSaveId ?: return@registerForActivityResult
+        coverForSaveId = null
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val path = container.images.ingestCover(uri)
+            if (path != null) container.repository.setThumbnailPath(saveId, path)
+            else Toast.makeText(this@MainActivity, "Couldn't use that image", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -40,9 +54,16 @@ class MainActivity : ComponentActivity() {
         val deps = AppDependencies(
             repository = container.repository,
             capture = container.capture,
-            platform = AndroidPlatform(this) {
-                pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
+            platform = AndroidPlatform(
+                context = this,
+                onPickImages = {
+                    pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                },
+                onPickCover = { saveId ->
+                    coverForSaveId = saveId
+                    pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+            ),
         )
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {

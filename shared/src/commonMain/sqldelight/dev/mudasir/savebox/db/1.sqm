@@ -1,0 +1,2 @@
+-- v1 -> v2: local copy of the preview image, so thumbnails survive expiring CDN links.
+ALTER TABLE SaveEntity ADD COLUMN thumbnailPath TEXT;

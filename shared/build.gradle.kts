@@ -46,6 +46,7 @@ kotlin {
         val androidUnitTest by getting {
             dependencies {
                 implementation(libs.sqldelight.sqlite.driver)
+                implementation(libs.ktor.client.mock)
                 implementation(libs.junit)
             }
         }

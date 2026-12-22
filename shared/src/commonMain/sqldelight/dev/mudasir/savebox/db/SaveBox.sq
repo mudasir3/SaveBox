@@ -17,7 +17,9 @@ CREATE TABLE SaveEntity (
     remindAt INTEGER,
     createdAt INTEGER NOT NULL,
     updatedAt INTEGER NOT NULL,
-    lastTouchedAt INTEGER NOT NULL
+    lastTouchedAt INTEGER NOT NULL,
+    -- Added in schema v2 (1.sqm). Kept last so SELECT * matches migrated databases.
+    thumbnailPath TEXT
 );
 
 CREATE INDEX save_status ON SaveEntity(status);
@@ -51,7 +53,13 @@ lastInsertId:
 SELECT last_insert_rowid();
 
 updateMetadata:
-UPDATE SaveEntity SET title = ?, author = ?, thumbnailUrl = ?, updatedAt = ? WHERE id = ?;
+UPDATE SaveEntity SET title = coalesce(?, title), author = coalesce(?, author), thumbnailUrl = coalesce(?, thumbnailUrl), updatedAt = ? WHERE id = ?;
+
+updateThumbnailUrl:
+UPDATE SaveEntity SET thumbnailUrl = ?, updatedAt = ? WHERE id = ?;
+
+updateThumbnailPath:
+UPDATE SaveEntity SET thumbnailPath = ?, updatedAt = ? WHERE id = ?;
 
 updateAutoClassification:
 UPDATE SaveEntity SET type = ?, intent = ?, updatedAt = ? WHERE id = ? AND userEdited = 0;

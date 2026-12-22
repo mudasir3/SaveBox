@@ -45,6 +45,7 @@ class AppContainer(context: Context) {
         tagger = RuleBasedTagger(),
         fetcher = LinkMetadataFetcher(httpClient),
         backgroundScope = appScope,
+        thumbnails = AndroidThumbnailStore(context, httpClient),
     )
     val images = ImageIngestor(context)
 }

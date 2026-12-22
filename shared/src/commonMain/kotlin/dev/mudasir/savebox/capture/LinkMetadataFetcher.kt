@@ -38,15 +38,50 @@ class LinkMetadataFetcher(private val client: HttpClient, private val timeoutMs:
                 SourceApp.YOUTUBE -> oEmbed("https://www.youtube.com/oembed?format=json&url=${url.encodeURLParameter()}")
                 else -> null
             }
-            if (oembed?.title != null) return@runCatching oembed
+            if (oembed?.title != null && oembed.imageUrl != null) return@runCatching oembed
 
-            val response = client.get(url) {
-                header(HttpHeaders.UserAgent, USER_AGENT)
-                header(HttpHeaders.AcceptLanguage, "en")
+            val og = runCatching { openGraph(url) }.getOrNull()
+            var merged = merge(oembed, og)
+
+            // Instagram usually hides og:image behind its login wall; its public embed page doesn't.
+            if (merged?.imageUrl == null && source == SourceApp.INSTAGRAM) {
+                val embedImage = runCatching { instagramEmbedImage(url) }.getOrNull()
+                if (embedImage != null) merged = (merged ?: LinkMetadata()).copy(imageUrl = embedImage)
             }
-            if (!response.status.isSuccess()) return@runCatching null
-            parseOpenGraph(response.bodyAsText().take(400_000))
+            if (merged?.imageUrl == null && source == SourceApp.YOUTUBE) {
+                youtubeThumbnailUrl(url)?.let { merged = (merged ?: LinkMetadata()).copy(imageUrl = it) }
+            }
+            merged?.let { it.copy(title = it.title?.takeUnless(::isGenericTitle)) }
         }.getOrNull()
+    }
+
+    private suspend fun openGraph(url: String): LinkMetadata? {
+        val response = client.get(url) {
+            header(HttpHeaders.UserAgent, USER_AGENT)
+            header(HttpHeaders.AcceptLanguage, "en")
+        }
+        if (!response.status.isSuccess()) return null
+        return parseOpenGraph(response.bodyAsText().take(400_000))
+    }
+
+    private suspend fun instagramEmbedImage(url: String): String? {
+        val code = instagramShortcode(url) ?: return null
+        val response = client.get("https://www.instagram.com/p/$code/embed/captioned/") {
+            header(HttpHeaders.UserAgent, USER_AGENT)
+        }
+        if (!response.status.isSuccess()) return null
+        return parseInstagramEmbedImage(response.bodyAsText())
+    }
+
+    private fun merge(a: LinkMetadata?, b: LinkMetadata?): LinkMetadata? {
+        if (a == null) return b
+        if (b == null) return a
+        return LinkMetadata(
+            title = a.title ?: b.title,
+            description = a.description ?: b.description,
+            imageUrl = a.imageUrl ?: b.imageUrl,
+            author = a.author ?: b.author,
+        )
     }
 
     private suspend fun oEmbed(endpoint: String): LinkMetadata? {
@@ -88,6 +123,24 @@ class LinkMetadataFetcher(private val client: HttpClient, private val timeoutMs:
                 author = metas["author"] ?: metas["article:author"] ?: metas["og:site_name"],
             )
             return result.takeIf { it.title != null || it.description != null || it.imageUrl != null }
+        }
+
+        private val imgTag = Regex("<img\\s[^>]*>", RegexOption.IGNORE_CASE)
+
+        /** The post image on Instagram's public embed page (img with class EmbeddedMediaImage). */
+        fun parseInstagramEmbedImage(html: String): String? =
+            imgTag.findAll(html)
+                .map { m -> attr.findAll(m.value).associate { it.groupValues[1].lowercase() to it.groupValues[3].ifEmpty { it.groupValues[4] } } }
+                .firstOrNull { it["class"]?.contains("EmbeddedMediaImage") == true && !it["src"].isNullOrBlank() }
+                ?.get("src")
+                ?.let(::decodeEntities)
+
+        private val genericTitles = setOf("instagram", "facebook", "tiktok", "linkedin", "youtube", "x", "log in", "login", "sign up")
+
+        /** Login walls return titles like "Instagram" or "Log in • Instagram" — not worth keeping. */
+        fun isGenericTitle(title: String): Boolean {
+            val t = title.trim().lowercase()
+            return t in genericTitles || t.startsWith("log in") || t.startsWith("login") || t.startsWith("sign up")
         }
 
         fun decodeEntities(s: String): String =

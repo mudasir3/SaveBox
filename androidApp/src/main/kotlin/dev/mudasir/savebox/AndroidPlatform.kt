@@ -10,6 +10,7 @@ import dev.mudasir.savebox.ui.PlatformActions
 class AndroidPlatform(
     private val context: Context,
     private val onPickImages: () -> Unit = {},
+    private val onPickCover: (Long) -> Unit = {},
 ) : PlatformActions {
 
     override fun openUrl(url: String) {
@@ -28,6 +29,8 @@ class AndroidPlatform(
     }
 
     override fun pickImages() = onPickImages()
+
+    override fun pickCoverImage(saveId: Long) = onPickCover(saveId)
 
     override fun scheduleReminder(saveId: Long, atMillis: Long, title: String) {
         Workers.scheduleReminder(context, saveId, atMillis, title)

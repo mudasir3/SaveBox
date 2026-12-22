@@ -52,7 +52,7 @@ class ShareActivity : ComponentActivity() {
         lifecycleScope.launch {
             state.value = runCatching {
                 when {
-                    intent.action == Intent.ACTION_SEND && type.startsWith("image/") -> {
+                    intent.action == Intent.ACTION_SEND && (type.startsWith("image/") || type.startsWith("video/")) -> {
                         val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
                         saveImages(listOfNotNull(uri), text)
                     }
@@ -71,9 +71,9 @@ class ShareActivity : ComponentActivity() {
     }
 
     private suspend fun saveImages(uris: List<Uri>, text: String?): ShareState {
-        if (uris.isEmpty()) return ShareState.Failed("No image found in what was shared.")
+        if (uris.isEmpty()) return ShareState.Failed("No image or video found in what was shared.")
         val results = container.images.ingestAndSave(uris, container.capture, text)
-        return if (results.isEmpty()) ShareState.Failed("Couldn't read the shared image.")
+        return if (results.isEmpty()) ShareState.Failed("Couldn't read what was shared.")
         else ShareState.Saved(results.map { it.saveId }, duplicate = false)
     }
 }

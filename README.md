@@ -11,10 +11,14 @@ One place for everything you save from Instagram, TikTok, Facebook, LinkedIn, Yo
 | **Capture** | **Share → SaveBox** from any app (links, text, one or many images) |
 | | A confirmation sheet floats over the app you shared from and closes itself after 2.5 s; you can change the type or intent or add a note |
 | | Quick add (+): paste a link or write a note |
-| | Import screenshots or photos with the system photo picker |
+| | Import screenshots, photos or videos with the system photo picker |
 | | Text in images is read **on the device** (ML Kit OCR) and becomes searchable |
 | | Sharing the same link twice reuses the existing save instead of duplicating it |
-| | Link previews (title, thumbnail, author) from TikTok and YouTube oEmbed and from Open Graph tags; best effort, because Instagram and Facebook often hide previews behind a login |
+| | **Video previews:** TikTok via oEmbed; YouTube thumbnails straight from the video ID (instant, no network); Instagram reels and posts via the public embed page when the post page is behind a login; Open Graph for everything else |
+| | Preview images are **downloaded and cached on the device**, so they keep working after TikTok and Instagram CDN links expire, and offline |
+| | Shared or imported **video files**: a frame about 1 s in becomes the preview (the video itself isn't copied) |
+| | Play badge on video previews; tapping the big preview opens the original post |
+| | **Refresh preview** and **Add / change cover image** on every link save, for posts whose preview is blocked (screenshot the post and set it as the cover) |
 | **Organise** | Automatic type (Recipe, Place, Product, Job, Tutorial, …), intent (To watch / read / buy / try / visit / apply …) and topic tags, with an offline keyword tagger |
 | | Library: full-text search (captions, OCR text, notes, tags) plus combined filters for status, source, type, intent and topic, and sorting by newest, oldest or expiring soon |
 | | Edit the type, intent, topics and note on any save; your edits are never overwritten by auto-tagging |

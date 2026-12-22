@@ -1,6 +1,8 @@
 package dev.mudasir.savebox.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -52,6 +54,7 @@ import dev.mudasir.savebox.model.SaveType
 import dev.mudasir.savebox.ui.AppDependencies
 import dev.mudasir.savebox.ui.components.ChipRow
 import dev.mudasir.savebox.ui.components.EmptyState
+import dev.mudasir.savebox.ui.components.PlayBadge
 import dev.mudasir.savebox.ui.components.SectionLabel
 import dev.mudasir.savebox.ui.components.SourceBadge
 import dev.mudasir.savebox.util.ReminderPreset
@@ -90,16 +93,22 @@ private fun DetailContent(save: Save, deps: AppDependencies, onDeleted: () -> Un
             .padding(top = contentPadding.calculateTopPadding(), bottom = contentPadding.calculateBottomPadding() + 24.dp),
     ) {
         save.previewImage?.let { image ->
-            AsyncImage(
-                model = image,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 320.dp)
-                    .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(16.dp)),
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(enabled = save.url != null) { save.url?.let(deps.platform::openUrl) },
+                )
+                if (save.isVideo) PlayBadge(size = 56)
+            }
             Spacer(Modifier.height(12.dp))
         }
 
@@ -149,6 +158,36 @@ private fun DetailContent(save: Save, deps: AppDependencies, onDeleted: () -> Un
             OutlinedButton(onClick = { deps.platform.shareText(save.url ?: save.displayTitle) }) {
                 Icon(Icons.Filled.Share, contentDescription = null)
                 Text(" Share")
+            }
+        }
+
+        if (save.localImagePath == null) {
+            var refreshing by remember(save.id) { mutableStateOf(false) }
+            Row(Modifier.padding(horizontal = 8.dp)) {
+                if (save.url != null) {
+                    TextButton(
+                        enabled = !refreshing,
+                        onClick = {
+                            refreshing = true
+                            scope.launch {
+                                deps.capture.refreshPreview(save.id)?.join()
+                                refreshing = false
+                            }
+                        },
+                    ) { Text(if (refreshing) "Fetching preview…" else "Refresh preview") }
+                }
+                TextButton(onClick = { deps.platform.pickCoverImage(save.id) }) {
+                    Text(if (save.previewImage == null) "Add cover image" else "Change cover image")
+                }
+            }
+            if (save.previewImage == null && save.url != null) {
+                Text(
+                    "No preview available — ${save.sourceApp.label} may hide it behind a login. " +
+                        "Take a screenshot of the post and set it as the cover.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
             }
         }
 

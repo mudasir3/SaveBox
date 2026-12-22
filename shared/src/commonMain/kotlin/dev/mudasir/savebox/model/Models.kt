@@ -73,6 +73,8 @@ data class Save(
     val body: String?,
     val author: String?,
     val thumbnailUrl: String?,
+    /** Local copy of the preview image (downloaded thumbnail or a cover you picked). */
+    val thumbnailPath: String?,
     val localImagePath: String?,
     val ocrText: String?,
     val note: String?,
@@ -102,8 +104,17 @@ data class Save(
             .joinToString("\n")
             .lowercase()
 
+    /** Your own image first, then the cached preview, then the remote preview URL. */
     val previewImage: String?
-        get() = localImagePath?.let { "file://$it" } ?: thumbnailUrl
+        get() = localImagePath?.let { "file://$it" } ?: thumbnailPath?.let { "file://$it" } ?: thumbnailUrl
+
+    /** Shows a play badge on the preview. */
+    val isVideo: Boolean
+        get() = sourceApp.isVideo || VIDEO_TAG in tags
+
+    companion object {
+        const val VIDEO_TAG = "video"
+    }
 }
 
 /** Input for a new save before it gets an id. */
