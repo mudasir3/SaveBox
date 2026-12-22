@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A box with a bookmark ribbon. Drawn on the 108dp adaptive-icon canvas; artwork stays inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Box body -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M32,44 L76,44 L76,74 Q76,78 72,78 L36,78 Q32,78 32,74 Z" />
+    <!-- Lid -->
+    <path
+        android:fillColor="#FFE0E7FF"
+        android:pathData="M29,34 L79,34 Q81,34 81,36 L81,42 Q81,44 79,44 L29,44 Q27,44 27,42 L27,36 Q27,34 29,34 Z" />
+    <!-- Bookmark ribbon -->
+    <path
+        android:fillColor="#FF4F46E5"
+        android:pathData="M48,44 L60,44 L60,64 L54,59 L48,64 Z" />
+</vector>

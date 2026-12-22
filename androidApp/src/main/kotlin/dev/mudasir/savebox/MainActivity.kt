@@ -1,0 +1,92 @@
+package dev.mudasir.savebox
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import dev.mudasir.savebox.ui.AppDependencies
+import dev.mudasir.savebox.ui.Navigator
+import dev.mudasir.savebox.ui.SaveBoxApp
+import dev.mudasir.savebox.ui.Screen
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity() {
+
+    private val navigator = Navigator()
+
+    private val pickImages = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_IMAGES)) { uris ->
+        if (uris.isEmpty()) return@registerForActivityResult
+        Toast.makeText(this, "Reading ${uris.size} image(s)…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val results = container.images.ingestAndSave(uris, container.capture)
+            Toast.makeText(this@MainActivity, "Imported ${results.size} of ${uris.size}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        val deps = AppDependencies(
+            repository = container.repository,
+            capture = container.capture,
+            platform = AndroidPlatform(this) {
+                pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+        )
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!navigator.pop()) finish()
+            }
+        })
+
+        handleIntent(intent)
+        askForNotificationsOnce()
+
+        setContent { SaveBoxApp(deps, navigator) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        val saveId = intent.getLongExtra(EXTRA_SAVE_ID, -1L)
+        when {
+            saveId >= 0 -> {
+                navigator.selectTab(Screen.Inbox)
+                navigator.push(Screen.Detail(saveId))
+            }
+            intent.getBooleanExtra(EXTRA_OPEN_REVIEW, false) -> navigator.selectTab(Screen.Review)
+        }
+        intent.removeExtra(EXTRA_SAVE_ID)
+        intent.removeExtra(EXTRA_OPEN_REVIEW)
+    }
+
+    private fun askForNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        val prefs = getSharedPreferences("savebox", MODE_PRIVATE)
+        if (prefs.getBoolean("asked_notifications", false)) return
+        prefs.edit().putBoolean("asked_notifications", true).apply()
+        requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    companion object {
+        const val EXTRA_SAVE_ID = "dev.mudasir.savebox.SAVE_ID"
+        const val EXTRA_OPEN_REVIEW = "dev.mudasir.savebox.OPEN_REVIEW"
+        private const val MAX_IMAGES = 30
+    }
+}
