@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import dev.mudasir.savebox.model.SaveStatus
+import dev.mudasir.savebox.notes.VaultState
 import dev.mudasir.savebox.ui.screens.DetailScreen
+import dev.mudasir.savebox.ui.screens.NoteEditorScreen
+import dev.mudasir.savebox.ui.screens.NotesScreen
 import dev.mudasir.savebox.ui.screens.InboxScreen
 import dev.mudasir.savebox.ui.screens.LibraryScreen
 import dev.mudasir.savebox.ui.screens.ReviewScreen
@@ -52,6 +57,7 @@ private data class Tab(val screen: Screen, val label: String, val icon: ImageVec
 private val tabs = listOf(
     Tab(Screen.Inbox, "Inbox", Icons.Filled.Home),
     Tab(Screen.Library, "Library", Icons.Filled.Search),
+    Tab(Screen.Notes, "Notes", Icons.Filled.Edit),
     Tab(Screen.Review, "Review", Icons.Filled.Refresh),
     Tab(Screen.Settings, "Settings", Icons.Filled.Settings),
 )
@@ -66,6 +72,11 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
     val scope = rememberCoroutineScope()
     val screen = navigator.current
     val newCount = saves.count { it.status == SaveStatus.NEW }
+    val vault by deps.notes.vault.collectAsState()
+    val showMessage: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
+
+    // While protected notes are decrypted on screen: no screenshots, blank recent-apps preview.
+    LaunchedEffect(vault) { deps.platform.setScreenSecure(vault is VaultState.Unlocked) }
 
     SaveBoxTheme {
         Scaffold(
@@ -78,12 +89,17 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                                 Screen.Library -> "Library"
                                 Screen.Review -> "Weekly review"
                                 Screen.Settings -> "Settings"
+                                Screen.Notes -> "Notes"
                                 is Screen.Detail -> "Save"
+                                is Screen.NoteEditor -> when {
+                                    screen.noteId == null -> "New note"
+                                    else -> "Note"
+                                }
                             },
                         )
                     },
                     navigationIcon = {
-                        if (screen is Screen.Detail) {
+                        if (screen is Screen.Detail || screen is Screen.NoteEditor) {
                             IconButton(onClick = { navigator.pop() }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                             }
@@ -92,7 +108,7 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                 )
             },
             bottomBar = {
-                if (screen !is Screen.Detail) {
+                if (screen !is Screen.Detail && screen !is Screen.NoteEditor) {
                     NavigationBar {
                         tabs.forEach { tab ->
                             NavigationBarItem(
@@ -117,6 +133,11 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                         Icon(Icons.Filled.Add, contentDescription = "Add")
                     }
                 }
+                if (screen == Screen.Notes) {
+                    FloatingActionButton(onClick = { navigator.push(Screen.NoteEditor(noteId = null)) }) {
+                        Icon(Icons.Filled.Add, contentDescription = "New note")
+                    }
+                }
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
@@ -127,6 +148,20 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                 Screen.Review -> ReviewScreen(deps, open, padding)
                 Screen.Settings -> SettingsScreen(saves, deps, padding)
                 is Screen.Detail -> DetailScreen(screen.saveId, deps, onDeleted = { navigator.pop() }, contentPadding = padding)
+                Screen.Notes -> NotesScreen(
+                    deps = deps,
+                    onOpen = { note -> navigator.push(Screen.NoteEditor(note.id, note.isProtected)) },
+                    onMessage = showMessage,
+                    contentPadding = padding,
+                )
+                is Screen.NoteEditor -> NoteEditorScreen(
+                    noteId = screen.noteId,
+                    startProtected = screen.protected,
+                    deps = deps,
+                    onDone = { if (navigator.current == screen) navigator.pop() },
+                    onMessage = showMessage,
+                    contentPadding = padding,
+                )
             }
         }
 

@@ -1,0 +1,34 @@
+-- Notes (v0.2). Plain notes keep title/body in clear text. Protected notes leave title/body empty and
+-- keep both in cipherText: base64 of AES-256-GCM output whose key never leaves the Android Keystore.
+CREATE TABLE NoteEntity (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL DEFAULT '',
+    isProtected INTEGER NOT NULL DEFAULT 0,
+    cipherText TEXT,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    createdAt INTEGER NOT NULL,
+    updatedAt INTEGER NOT NULL
+);
+
+selectAllNotes:
+SELECT * FROM NoteEntity ORDER BY pinned DESC, updatedAt DESC;
+
+selectNote:
+SELECT * FROM NoteEntity WHERE id = ?;
+
+insertNote:
+INSERT INTO NoteEntity(title, body, isProtected, cipherText, pinned, createdAt, updatedAt)
+VALUES (?, ?, ?, ?, 0, ?, ?);
+
+lastNoteId:
+SELECT last_insert_rowid();
+
+updateNote:
+UPDATE NoteEntity SET title = ?, body = ?, isProtected = ?, cipherText = ?, updatedAt = ? WHERE id = ?;
+
+setNotePinned:
+UPDATE NoteEntity SET pinned = ? WHERE id = ?;
+
+deleteNote:
+DELETE FROM NoteEntity WHERE id = ?;

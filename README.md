@@ -27,6 +27,10 @@ One place for everything you save from Instagram, TikTok, Facebook, LinkedIn, Yo
 | | Reminders on any save: tonight, tomorrow, Saturday, or next Monday |
 | | Auto-archive of saves untouched for 90 days (configurable: 30, 60, 90, 180 days or never); "Keep forever" saves are exempt |
 | | Closure-rate stats in Settings |
+| **Notes** (v0.2) | Notes tab: write, edit, search, pin to top, copy, delete |
+| | **Protected notes** for passwords and credentials: encrypted with AES-256-GCM using a key kept in the Android Keystore (hardware-backed where the phone has it). The key never leaves the Keystore, can't be exported and is never backed up; it works only for 60 s after you unlock with fingerprint, face or your screen-lock PIN |
+| | Protected notes are stored only as ciphertext (title included), never previewed in the list, re-lock as soon as you leave the app, block screenshots and the recent-apps preview while open, start hidden (Show/Hide), and copy as *sensitive* so Android 13+ hides them in the clipboard preview |
+| | Limits: protected notes need a screen lock; removing or resetting the screen lock makes Android delete the key, and they are lost; they don't move to a new phone (backups contain only ciphertext). Keep a second copy of anything you can't afford to lose |
 
 ## Project layout
 

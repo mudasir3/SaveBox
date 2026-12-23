@@ -5,20 +5,22 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import java.lang.ref.WeakReference
 import dev.mudasir.savebox.ui.AppDependencies
 import dev.mudasir.savebox.ui.Navigator
 import dev.mudasir.savebox.ui.SaveBoxApp
 import dev.mudasir.savebox.ui.Screen
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+/** FragmentActivity (still a ComponentActivity) because the biometric prompt needs one. */
+class MainActivity : FragmentActivity() {
 
     private val navigator = Navigator()
 
@@ -63,7 +65,9 @@ class MainActivity : ComponentActivity() {
                     coverForSaveId = saveId
                     pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
+                window = { window },
             ),
+            notes = container.notes,
         )
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -76,6 +80,18 @@ class MainActivity : ComponentActivity() {
         askForNotificationsOnce()
 
         setContent { SaveBoxApp(deps, navigator) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.foregroundActivity = WeakReference(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Leaving the app re-locks protected notes — except while the PIN/fingerprint screen itself is up.
+        if (!container.notes.isAuthenticating) container.notes.lock()
+        if (container.foregroundActivity?.get() === this) container.foregroundActivity = null
     }
 
     override fun onNewIntent(intent: Intent) {

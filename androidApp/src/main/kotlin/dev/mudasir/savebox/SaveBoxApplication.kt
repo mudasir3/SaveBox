@@ -2,6 +2,10 @@ package dev.mudasir.savebox
 
 import android.app.Application
 import android.content.Context
+import androidx.fragment.app.FragmentActivity
+import dev.mudasir.savebox.notes.NoteRepository
+import dev.mudasir.savebox.notes.NotesService
+import java.lang.ref.WeakReference
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import dev.mudasir.savebox.capture.CaptureService
 import dev.mudasir.savebox.capture.LinkMetadataFetcher
@@ -48,6 +52,15 @@ class AppContainer(context: Context) {
         thumbnails = AndroidThumbnailStore(context, httpClient),
     )
     val images = ImageIngestor(context)
+
+    /** Set by MainActivity while it is visible; the protected-notes prompt attaches to it. */
+    @Volatile
+    var foregroundActivity: WeakReference<FragmentActivity>? = null
+
+    val notes = NotesService(
+        repository = NoteRepository(driver),
+        cipher = KeystoreNoteCipher(context) { foregroundActivity?.get() },
+    )
 }
 
 val Context.container: AppContainer
