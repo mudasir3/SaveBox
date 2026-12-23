@@ -3,6 +3,7 @@ package dev.mudasir.savebox.ui
 import androidx.compose.runtime.mutableStateListOf
 import dev.mudasir.savebox.capture.CaptureService
 import dev.mudasir.savebox.data.SaveRepository
+import dev.mudasir.savebox.notes.NotesService
 
 /** Things only the host OS can do. Android implements this in MainActivity; iOS can later. */
 interface PlatformActions {
@@ -13,12 +14,19 @@ interface PlatformActions {
     fun pickCoverImage(saveId: Long)
     fun scheduleReminder(saveId: Long, atMillis: Long, title: String)
     fun cancelReminder(saveId: Long)
+
+    /** Copies text; [sensitive] hides it from the clipboard preview (Android 13+) — for passwords. */
+    fun copyToClipboard(text: String, sensitive: Boolean)
+
+    /** Blocks screenshots and the recent-apps preview while protected notes are on screen. */
+    fun setScreenSecure(secure: Boolean)
 }
 
 class AppDependencies(
     val repository: SaveRepository,
     val capture: CaptureService,
     val platform: PlatformActions,
+    val notes: NotesService,
 )
 
 sealed interface Screen {
@@ -26,7 +34,11 @@ sealed interface Screen {
     data object Library : Screen
     data object Review : Screen
     data object Settings : Screen
+    data object Notes : Screen
     data class Detail(val saveId: Long) : Screen
+
+    /** [noteId] null = new note; [protected] is the starting state of the toggle for a new note. */
+    data class NoteEditor(val noteId: Long?, val protected: Boolean = false) : Screen
 }
 
 /** Minimal back stack; the Android back button calls [pop]. */
