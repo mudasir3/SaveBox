@@ -68,6 +68,7 @@ fun NotesScreen(
     contentPadding: PaddingValues,
 ) {
     val notes by remember { deps.notes.observeNotes() }.collectAsState(initial = emptyList())
+    val mediaCounts by remember { deps.media.observeCounts() }.collectAsState(initial = emptyMap())
     val vault by deps.notes.vault.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
@@ -107,7 +108,9 @@ fun NotesScreen(
             if (protectedNotes.isEmpty()) {
                 item { Hint("Nothing here yet. Tap + and turn on “Protected” for passwords, PINs or account details.") }
             } else {
-                items(shownProtected, key = { "p${it.id}" }) { note -> NoteRow(note, onClick = { onOpen(note) }) }
+                items(shownProtected, key = { "p${it.id}" }) { note ->
+                    NoteRow(note, mediaCount = mediaCounts[note.id] ?: 0, onClick = { onOpen(note) })
+                }
             }
         }
 
@@ -161,7 +164,7 @@ private fun ProtectedHeader(
 }
 
 @Composable
-private fun NoteRow(note: Note, onClick: () -> Unit) {
+private fun NoteRow(note: Note, mediaCount: Long = 0, onClick: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -189,7 +192,7 @@ private fun NoteRow(note: Note, onClick: () -> Unit) {
                 )
             }
             Text(
-                relativeTime(note.updatedAt),
+                if (mediaCount > 0) "${relativeTime(note.updatedAt)} · $mediaCount encrypted photo/video" else relativeTime(note.updatedAt),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

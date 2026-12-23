@@ -46,6 +46,7 @@ import dev.mudasir.savebox.notes.VaultState
 import dev.mudasir.savebox.ui.screens.DetailScreen
 import dev.mudasir.savebox.ui.screens.NoteEditorScreen
 import dev.mudasir.savebox.ui.screens.NotesScreen
+import dev.mudasir.savebox.ui.screens.VaultMediaScreen
 import dev.mudasir.savebox.ui.screens.InboxScreen
 import dev.mudasir.savebox.ui.screens.LibraryScreen
 import dev.mudasir.savebox.ui.screens.ReviewScreen
@@ -91,6 +92,7 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                                 Screen.Settings -> "Settings"
                                 Screen.Notes -> "Notes"
                                 is Screen.Detail -> "Save"
+                                is Screen.VaultMedia -> "Protected media"
                                 is Screen.NoteEditor -> when {
                                     screen.noteId == null -> "New note"
                                     else -> "Note"
@@ -99,7 +101,7 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                         )
                     },
                     navigationIcon = {
-                        if (screen is Screen.Detail || screen is Screen.NoteEditor) {
+                        if (screen is Screen.Detail || screen is Screen.NoteEditor || screen is Screen.VaultMedia) {
                             IconButton(onClick = { navigator.pop() }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                             }
@@ -108,7 +110,7 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                 )
             },
             bottomBar = {
-                if (screen !is Screen.Detail && screen !is Screen.NoteEditor) {
+                if (screen !is Screen.Detail && screen !is Screen.NoteEditor && screen !is Screen.VaultMedia) {
                     NavigationBar {
                         tabs.forEach { tab ->
                             NavigationBarItem(
@@ -160,6 +162,15 @@ fun SaveBoxApp(deps: AppDependencies, navigator: Navigator) {
                     deps = deps,
                     onDone = { if (navigator.current == screen) navigator.pop() },
                     onMessage = showMessage,
+                    onSavedNew = { id -> navigator.replaceTop(Screen.NoteEditor(id, protected = true)) },
+                    onOpenMedia = { navigator.push(Screen.VaultMedia(it.noteId, it.id)) },
+                    contentPadding = padding,
+                )
+                is Screen.VaultMedia -> VaultMediaScreen(
+                    noteId = screen.noteId,
+                    attachmentId = screen.attachmentId,
+                    deps = deps,
+                    onDone = { if (navigator.current == screen) navigator.pop() },
                     contentPadding = padding,
                 )
             }

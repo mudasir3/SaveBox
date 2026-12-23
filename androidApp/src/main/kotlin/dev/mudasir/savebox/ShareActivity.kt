@@ -23,7 +23,7 @@ class ShareActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        val deps = AppDependencies(container.repository, container.capture, AndroidPlatform(this), container.notes)
+        val deps = AppDependencies(container.repository, container.capture, AndroidPlatform(this), container.notes, container.mediaVault)
         setContent {
             ShareSheet(
                 state = state.value,

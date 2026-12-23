@@ -13,6 +13,8 @@ androidx-activity = "1.10.1"
 androidx-core = "1.16.0"
 androidx-work = "2.10.1"
 androidx-biometric = "1.1.0"
+tink = "1.15.0"
+androidx-exifinterface = "1.3.7"
 mlkit-text = "16.0.1"
 junit = "4.13.2"
 
@@ -35,6 +37,8 @@ compose-icons-core = { module = "org.jetbrains.compose.material:material-icons-c
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-core" }
 androidx-biometric = { module = "androidx.biometric:biometric", version.ref = "androidx-biometric" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "androidx-exifinterface" }
+tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-text" }
 junit = { module = "junit:junit", version.ref = "junit" }

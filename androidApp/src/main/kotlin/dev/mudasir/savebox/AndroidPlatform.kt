@@ -19,7 +19,11 @@ class AndroidPlatform(
     private val onPickImages: () -> Unit = {},
     private val onPickCover: (Long) -> Unit = {},
     private val window: () -> Window? = { null },
+    private val onPickVaultMedia: (Long) -> Unit = {},
 ) : PlatformActions {
+
+    override fun pickVaultMedia(noteId: Long) = onPickVaultMedia(noteId)
+
 
     override fun openUrl(url: String) {
         // Opens in the Instagram/TikTok/LinkedIn app when installed, otherwise the browser.

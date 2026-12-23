@@ -158,7 +158,7 @@ class PreviewPipelineTest {
             0,
         )
 
-        assertEquals(3L, SaveBoxDatabase.Schema.version)
+        assertEquals(4L, SaveBoxDatabase.Schema.version)
         SaveBoxDatabase.Schema.migrate(driver, 1, SaveBoxDatabase.Schema.version)
 
         val repo = SaveRepository(driver, Dispatchers.Unconfined)

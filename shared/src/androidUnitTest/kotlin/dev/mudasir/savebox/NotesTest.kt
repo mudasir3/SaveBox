@@ -2,6 +2,8 @@ package dev.mudasir.savebox
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import dev.mudasir.savebox.db.SaveBoxDatabase
+import dev.mudasir.savebox.notes.AttachmentRepository
+import dev.mudasir.savebox.notes.MediaKind
 import dev.mudasir.savebox.notes.NoteCipher
 import dev.mudasir.savebox.notes.NoteRepository
 import dev.mudasir.savebox.notes.NoteSaveResult
@@ -9,6 +11,7 @@ import dev.mudasir.savebox.notes.NotesService
 import dev.mudasir.savebox.notes.UnlockResult
 import dev.mudasir.savebox.notes.VaultAvailability
 import dev.mudasir.savebox.notes.VaultException
+import dev.mudasir.savebox.notes.VaultKeyHook
 import dev.mudasir.savebox.notes.VaultState
 import dev.mudasir.savebox.ui.screens.filterNotes
 import kotlinx.coroutines.Dispatchers
@@ -66,11 +69,77 @@ private class TestCipher : NoteCipher {
     }
 }
 
+/** Stands in for the media vault: records hook calls and wraps a key with the real cipher. */
+private class RecordingHook(private val attachments: AttachmentRepository) : VaultKeyHook {
+    var wrappedKey: ByteArray? = null
+    var openKey: ByteArray? = null
+    var locks = 0
+
+    override suspend fun onUnlock(cipher: NoteCipher) {
+        val wrapped = wrappedKey
+        openKey = if (wrapped == null) {
+            ByteArray(32) { it.toByte() }.also { wrappedKey = cipher.encrypt(it) }
+        } else {
+            cipher.decrypt(wrapped)
+        }
+    }
+
+    override fun onLock() {
+        openKey = null
+        locks++
+    }
+
+    override suspend fun onNoteDeleted(noteId: Long) = attachments.deleteForNote(noteId)
+
+    override suspend fun hasContent(noteId: Long) = attachments.forNote(noteId).isNotEmpty()
+}
+
 class NotesTest {
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY).also { SaveBoxDatabase.Schema.create(it) }
     private val repo = NoteRepository(driver, Dispatchers.Unconfined)
+    private val attachments = AttachmentRepository(driver, Dispatchers.Unconfined)
     private val cipher = TestCipher()
-    private val notes = NotesService(repo, cipher)
+    private val hook = RecordingHook(attachments)
+    private val notes = NotesService(repo, cipher, listOf(hook))
+
+    @Test
+    fun mediaKeyOpensWithUnlockAndClosesWithLock(): Unit = runBlocking {
+        assertEquals(UnlockResult.UNLOCKED, notes.unlock())
+        val key = hook.openKey!!
+        assertFalse(hook.wrappedKey!!.contentEquals(key)) // stored wrapped, never in clear
+        notes.lock()
+        assertNull(hook.openKey)
+        cipher.authWindowOpen = false
+        notes.unlock()
+        assertTrue(key.contentEquals(hook.openKey!!)) // same media key after unwrapping
+    }
+
+    @Test
+    fun noteWithEncryptedMediaCantBeUnprotectedAndDeletingRemovesMedia(): Unit = runBlocking {
+        val id = (notes.save(null, "IDs", "", protected = true) as NoteSaveResult.Saved).id
+        attachments.insert("a1", id, MediaKind.IMAGE, 1234, null)
+        attachments.insert("a2", id, MediaKind.VIDEO, 9999, 65_000)
+        assertEquals(mapOf(id to 2L), attachments.observeCounts().first())
+
+        assertEquals(NoteSaveResult.HasEncryptedMedia, notes.save(id, "IDs", "", protected = false))
+        assertTrue(repo.get(id)!!.isProtected)
+
+        notes.delete(id)
+        assertTrue(attachments.forNote(id).isEmpty())
+        assertTrue(attachments.allIds().isEmpty())
+    }
+
+    @Test
+    fun v3DatabaseGainsAttachmentsTable(): Unit = runBlocking {
+        val old = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        SaveBoxDatabase.Schema.create(old)
+        old.execute(null, "DROP INDEX attachment_note", 0)
+        old.execute(null, "DROP TABLE AttachmentEntity", 0)
+        SaveBoxDatabase.Schema.migrate(old, 3, SaveBoxDatabase.Schema.version)
+        val migrated = AttachmentRepository(old, Dispatchers.Unconfined)
+        migrated.insert("x", 1, MediaKind.IMAGE, 1, null)
+        assertEquals(setOf("x"), migrated.allIds())
+    }
 
     @Test
     fun plainNotesSaveEditPinAndDelete(): Unit = runBlocking {
@@ -174,7 +243,10 @@ class NotesTest {
     fun v2DatabaseGainsNotesTable(): Unit = runBlocking {
         val old = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         SaveBoxDatabase.Schema.create(old)
-        old.execute(null, "DROP TABLE NoteEntity", 0) // a v2 database had no notes table
+        // A v2 database had neither notes nor attachments.
+        old.execute(null, "DROP TABLE NoteEntity", 0)
+        old.execute(null, "DROP INDEX attachment_note", 0)
+        old.execute(null, "DROP TABLE AttachmentEntity", 0)
         SaveBoxDatabase.Schema.migrate(old, 2, SaveBoxDatabase.Schema.version)
         val migrated = NoteRepository(old, Dispatchers.Unconfined)
         migrated.insertPlain("after upgrade", "")

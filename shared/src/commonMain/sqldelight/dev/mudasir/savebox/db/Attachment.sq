@@ -1,0 +1,33 @@
+-- Encrypted media on protected notes (v0.3). Only metadata lives here; the photo/video and its
+-- thumbnail are files of ciphertext under the app's private files/vault/ folder.
+CREATE TABLE AttachmentEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    noteId INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    sizeBytes INTEGER NOT NULL,
+    durationMs INTEGER,
+    createdAt INTEGER NOT NULL
+);
+
+CREATE INDEX attachment_note ON AttachmentEntity(noteId);
+
+selectAttachmentsForNote:
+SELECT * FROM AttachmentEntity WHERE noteId = ? ORDER BY createdAt ASC;
+
+selectAttachment:
+SELECT * FROM AttachmentEntity WHERE id = ?;
+
+countAttachmentsByNote:
+SELECT noteId, count(*) AS total FROM AttachmentEntity GROUP BY noteId;
+
+insertAttachment:
+INSERT INTO AttachmentEntity(id, noteId, kind, sizeBytes, durationMs, createdAt) VALUES (?, ?, ?, ?, ?, ?);
+
+deleteAttachment:
+DELETE FROM AttachmentEntity WHERE id = ?;
+
+deleteAttachmentsForNote:
+DELETE FROM AttachmentEntity WHERE noteId = ?;
+
+selectAllAttachmentIds:
+SELECT id FROM AttachmentEntity;

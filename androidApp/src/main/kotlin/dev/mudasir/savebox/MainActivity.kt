@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import java.lang.ref.WeakReference
+import dev.mudasir.savebox.notes.ImportResult
 import dev.mudasir.savebox.ui.AppDependencies
 import dev.mudasir.savebox.ui.Navigator
 import dev.mudasir.savebox.ui.SaveBoxApp
@@ -47,6 +48,27 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /** Which protected note the vault picker was opened for; while set, leaving for the picker doesn't lock. */
+    private var vaultPickForNote: Long? = null
+
+    private val pickVaultMedia = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_VAULT_ITEMS)) { uris ->
+        val noteId = vaultPickForNote ?: return@registerForActivityResult
+        vaultPickForNote = null
+        if (uris.isEmpty()) return@registerForActivityResult
+        Toast.makeText(this, "Encrypting ${uris.size} item(s)…", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val message = when (val result = container.mediaVault.import(noteId, uris)) {
+                ImportResult.Locked -> "Vault locked — unlock and try again"
+                is ImportResult.Imported -> buildString {
+                    append("Encrypted ${result.count}")
+                    if (result.failed > 0) append(", ${result.failed} failed")
+                    append(". Originals are still in your gallery.")
+                }
+            }
+            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private val requestNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,8 +88,13 @@ class MainActivity : FragmentActivity() {
                     pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 window = { window },
+                onPickVaultMedia = { noteId ->
+                    vaultPickForNote = noteId
+                    pickVaultMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                },
             ),
             notes = container.notes,
+            media = container.mediaVault,
         )
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -90,7 +117,7 @@ class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         // Leaving the app re-locks protected notes — except while the PIN/fingerprint screen itself is up.
-        if (!container.notes.isAuthenticating) container.notes.lock()
+        if (!container.notes.isAuthenticating && vaultPickForNote == null) container.notes.lock()
         if (container.foregroundActivity?.get() === this) container.foregroundActivity = null
     }
 
@@ -125,5 +152,6 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_SAVE_ID = "dev.mudasir.savebox.SAVE_ID"
         const val EXTRA_OPEN_REVIEW = "dev.mudasir.savebox.OPEN_REVIEW"
         private const val MAX_IMAGES = 30
+        private const val MAX_VAULT_ITEMS = 20
     }
 }

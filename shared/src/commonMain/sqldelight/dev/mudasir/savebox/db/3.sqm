@@ -1,0 +1,11 @@
+-- v3 -> v4: encrypted photos/videos on protected notes.
+CREATE TABLE AttachmentEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    noteId INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    sizeBytes INTEGER NOT NULL,
+    durationMs INTEGER,
+    createdAt INTEGER NOT NULL
+);
+
+CREATE INDEX attachment_note ON AttachmentEntity(noteId);

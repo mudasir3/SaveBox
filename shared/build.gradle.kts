@@ -35,6 +35,7 @@ kotlin {
             implementation(libs.sqldelight.coroutines)
         }
         androidMain.dependencies {
+            implementation(libs.androidx.exifinterface)
             implementation(libs.sqldelight.android.driver)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.kotlinx.coroutines.android)

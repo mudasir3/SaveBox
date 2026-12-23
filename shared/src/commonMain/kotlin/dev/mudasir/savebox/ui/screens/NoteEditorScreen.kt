@@ -37,7 +37,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.mudasir.savebox.notes.Attachment
 import dev.mudasir.savebox.notes.NoteSaveResult
+import kotlinx.coroutines.flow.flowOf
 import dev.mudasir.savebox.notes.VaultState
 import dev.mudasir.savebox.ui.AppDependencies
 import kotlinx.coroutines.launch
@@ -53,6 +55,9 @@ fun NoteEditorScreen(
     deps: AppDependencies,
     onDone: () -> Unit,
     onMessage: (String) -> Unit,
+    /** A new note was saved so media could be added: the editor becomes that note's editor. */
+    onSavedNew: (Long) -> Unit,
+    onOpenMedia: (Attachment) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val notes by remember { deps.notes.observeNotes() }.collectAsState(initial = null)
@@ -135,6 +140,42 @@ fun NoteEditorScreen(
             OutlinedButton(onClick = { deps.platform.copyToClipboard(body, sensitive = false) }) { Text("Copy") }
         }
 
+        if (isProtected) {
+            val attachments by remember(noteId) { noteId?.let(deps.media::observe) ?: flowOf(emptyList()) }
+                .collectAsState(initial = emptyList())
+            Text("Encrypted photos & videos", style = MaterialTheme.typography.titleSmall)
+            if (attachments.isNotEmpty()) VaultMediaGrid(attachments, deps, onOpenMedia)
+            OutlinedButton(
+                enabled = !saving,
+                onClick = {
+                    if (noteId != null) {
+                        deps.platform.pickVaultMedia(noteId)
+                    } else {
+                        // Media belongs to a saved note: save this one first, then open the picker.
+                        saving = true
+                        scope.launch {
+                            val result = deps.notes.save(null, title.ifBlank { "Private media" }, body, protected = true)
+                            saving = false
+                            when (result) {
+                                is NoteSaveResult.Saved -> {
+                                    onSavedNew(result.id)
+                                    deps.platform.pickVaultMedia(result.id)
+                                }
+                                is NoteSaveResult.NotSaved ->
+                                    onMessage(unlockMessage(result.reason) ?: "Unlock to add encrypted media")
+                                else -> Unit
+                            }
+                        }
+                    }
+                },
+            ) { Text("Add photos / videos") }
+            Text(
+                "Copies are encrypted into SaveBox. The originals stay in your gallery — delete them there if they shouldn't be visible.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Protected", style = MaterialTheme.typography.titleSmall)
@@ -157,6 +198,8 @@ fun NoteEditorScreen(
                     when (result) {
                         is NoteSaveResult.Saved -> onDone()
                         NoteSaveResult.Empty -> onMessage("Write something first")
+                        NoteSaveResult.HasEncryptedMedia ->
+                            onMessage("This note has encrypted photos/videos. Delete them before turning protection off.")
                         is NoteSaveResult.NotSaved -> onMessage(unlockMessage(result.reason) ?: "Not saved — unlock to save a protected note")
                     }
                 }

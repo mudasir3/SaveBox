@@ -44,6 +44,9 @@ sealed interface NoteSaveResult {
 
     /** Nothing to save (empty title and body). */
     data object Empty : NoteSaveResult
+
+    /** Turning protection off isn't allowed while the note still has encrypted photos/videos. */
+    data object HasEncryptedMedia : NoteSaveResult
     data class NotSaved(val reason: UnlockResult) : NoteSaveResult
 }
 
@@ -55,6 +58,8 @@ sealed interface NoteSaveResult {
 class NotesService(
     private val repository: NoteRepository,
     private val cipher: NoteCipher,
+    /** Other encrypted stores (media) that open with the vault. */
+    private val hooks: List<VaultKeyHook> = emptyList(),
 ) {
     private val _vault = MutableStateFlow<VaultState>(VaultState.Locked)
     val vault: StateFlow<VaultState> = _vault.asStateFlow()
@@ -89,6 +94,7 @@ class NotesService(
 
     /** Forget decrypted content (app went to the background, or the user tapped Lock). */
     fun lock() {
+        hooks.forEach { it.onLock() }
         if (_vault.value is VaultState.Unlocked) _vault.value = VaultState.Locked
     }
 
@@ -100,6 +106,7 @@ class NotesService(
         val content = NoteContent(title.trim(), body.trimEnd())
         if (content.title.isEmpty() && content.body.isBlank()) return NoteSaveResult.Empty
         if (!protected) {
+            if (id != null && hooks.any { it.hasContent(id) }) return NoteSaveResult.HasEncryptedMedia
             val saved = if (id == null) {
                 repository.insertPlain(content.title, content.body)
             } else {
@@ -129,6 +136,7 @@ class NotesService(
     }
 
     suspend fun delete(id: Long) = mutex.withLock {
+        hooks.forEach { it.onNoteDeleted(id) }
         repository.delete(id)
         (_vault.value as? VaultState.Unlocked)?.let { _vault.value = it.copy(contents = it.contents - id) }
     }
@@ -152,6 +160,8 @@ class NotesService(
                     }
                 }
                 .toMap()
+            // Media keys must open now, while the Keystore's auth window is still open.
+            hooks.forEach { it.onUnlock(cipher) }
             _vault.value = VaultState.Unlocked(contents)
             UnlockResult.UNLOCKED
         } catch (_: VaultException.KeyLost) {

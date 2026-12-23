@@ -3,6 +3,7 @@ package dev.mudasir.savebox.ui
 import androidx.compose.runtime.mutableStateListOf
 import dev.mudasir.savebox.capture.CaptureService
 import dev.mudasir.savebox.data.SaveRepository
+import dev.mudasir.savebox.notes.MediaVault
 import dev.mudasir.savebox.notes.NotesService
 
 /** Things only the host OS can do. Android implements this in MainActivity; iOS can later. */
@@ -20,6 +21,9 @@ interface PlatformActions {
 
     /** Blocks screenshots and the recent-apps preview while protected notes are on screen. */
     fun setScreenSecure(secure: Boolean)
+
+    /** Photo picker for encrypted media on protected note [noteId]. */
+    fun pickVaultMedia(noteId: Long)
 }
 
 class AppDependencies(
@@ -27,6 +31,7 @@ class AppDependencies(
     val capture: CaptureService,
     val platform: PlatformActions,
     val notes: NotesService,
+    val media: MediaVault,
 )
 
 sealed interface Screen {
@@ -39,6 +44,9 @@ sealed interface Screen {
 
     /** [noteId] null = new note; [protected] is the starting state of the toggle for a new note. */
     data class NoteEditor(val noteId: Long?, val protected: Boolean = false) : Screen
+
+    /** Full-screen encrypted photo or video from a protected note. */
+    data class VaultMedia(val noteId: Long, val attachmentId: String) : Screen
 }
 
 /** Minimal back stack; the Android back button calls [pop]. */
@@ -55,6 +63,11 @@ class Navigator(start: Screen = Screen.Inbox) {
 
     fun push(screen: Screen) {
         stack.add(screen)
+    }
+
+    /** Swaps the top screen (e.g. a new note becomes that note once saved). */
+    fun replaceTop(screen: Screen) {
+        stack[stack.lastIndex] = screen
     }
 
     /** Returns false when there is nothing to go back to. */

@@ -3,6 +3,7 @@ package dev.mudasir.savebox
 import android.app.Application
 import android.content.Context
 import androidx.fragment.app.FragmentActivity
+import dev.mudasir.savebox.notes.AttachmentRepository
 import dev.mudasir.savebox.notes.NoteRepository
 import dev.mudasir.savebox.notes.NotesService
 import java.lang.ref.WeakReference
@@ -57,9 +58,12 @@ class AppContainer(context: Context) {
     @Volatile
     var foregroundActivity: WeakReference<FragmentActivity>? = null
 
+    val mediaVault = TinkMediaVault(context, AttachmentRepository(driver))
+
     val notes = NotesService(
         repository = NoteRepository(driver),
         cipher = KeystoreNoteCipher(context) { foregroundActivity?.get() },
+        hooks = listOf(mediaVault),
     )
 }
 
